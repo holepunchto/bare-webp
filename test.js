@@ -93,6 +93,34 @@ test('encodeAnimated throws on invalid dimensions', (t) => {
   t.exception(() => webp.encodeAnimated({ width: 0, height: 0, frames: [] }), /Invalid image/)
 })
 
+test('encode accepts pixel data in a wider typed array', (t) => {
+  const data = Uint8Array.from({ length: 2 * 2 * 4 }, (_, i) => i * 16)
+
+  t.alike(
+    webp.encode({ width: 2, height: 2, data: new Uint32Array(data.buffer) }),
+    webp.encode({ width: 2, height: 2, data })
+  )
+})
+
+test('encode rejects data shorter than its dimensions', (t) => {
+  t.exception(
+    () => webp.encode({ width: 64, height: 64, data: Buffer.alloc(16) }),
+    /shorter than its dimensions/
+  )
+})
+
+test('encodeAnimated rejects a frame shorter than its dimensions', (t) => {
+  t.exception(
+    () =>
+      webp.encodeAnimated({
+        width: 64,
+        height: 64,
+        frames: [{ data: Buffer.alloc(16), timestamp: 0 }]
+      }),
+    /shorter than its dimensions/
+  )
+})
+
 test('decode rejects dimensions past the limit before decoding', (t) => {
   const image = Buffer.from(
     require('./test/fixtures/grapefruit.webp', {
