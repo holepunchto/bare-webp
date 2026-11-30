@@ -17,6 +17,54 @@
 // so the per-frame cap alone leaves the total unbounded.
 #define BARE_WEBP_DEFAULT_MAX_PIXELS (1ull << 26)
 
+static inline size_t
+bare_webp__typedarray_element_size(js_typedarray_type_t type) {
+  switch (type) {
+  case js_int8array:
+  case js_uint8array:
+  case js_uint8clampedarray:
+    return 1;
+  case js_int16array:
+  case js_uint16array:
+  case js_float16array:
+    return 2;
+  case js_int32array:
+  case js_uint32array:
+  case js_float32array:
+    return 4;
+  case js_float64array:
+  case js_bigint64array:
+  case js_biguint64array:
+    return 8;
+  }
+
+  return 0;
+}
+
+static inline bool
+bare_webp__is_valid_dimensions(int64_t width, int64_t height) {
+  return width > 0 && height > 0 && width <= WEBP_MAX_DIMENSION && height <= WEBP_MAX_DIMENSION;
+}
+
+static inline int
+bare_webp__get_pixels(js_env_t *env, js_value_t *value, int64_t width, int64_t height, uint8_t **data) {
+  int err;
+
+  js_typedarray_type_t type;
+  size_t len;
+  err = js_get_typedarray_info(env, value, &type, (void **) data, &len, NULL, NULL);
+  assert(err == 0);
+
+  if (len * bare_webp__typedarray_element_size(type) < (uint64_t) width * height * 4) {
+    err = js_throw_error(env, NULL, "Image data is shorter than its dimensions");
+    assert(err == 0);
+
+    return -1;
+  }
+
+  return 0;
+}
+
 typedef struct {
   WebPAnimDecoder *handle;
 
@@ -129,10 +177,6 @@ bare_webp_encode(js_env_t *env, js_callback_info_t *info) {
 
   assert(argc == 4);
 
-  uint8_t *data;
-  err = js_get_typedarray_info(env, argv[0], NULL, (void **) &data, NULL, NULL, NULL);
-  assert(err == 0);
-
   int64_t width;
   err = js_get_value_int64(env, argv[1], &width);
   assert(err == 0);
@@ -144,6 +188,17 @@ bare_webp_encode(js_env_t *env, js_callback_info_t *info) {
   double quality;
   err = js_get_value_double(env, argv[3], &quality);
   assert(err == 0);
+
+  if (!bare_webp__is_valid_dimensions(width, height)) {
+    err = js_throw_error(env, NULL, "Invalid image");
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  uint8_t *data;
+  err = bare_webp__get_pixels(env, argv[0], width, height, &data);
+  if (err < 0) return NULL;
 
   uint8_t *webp;
 
@@ -448,10 +503,6 @@ bare_webp_animated_encoder_add_frame(js_env_t *env, js_callback_info_t *info) {
   err = js_get_value_external(env, argv[0], (void **) &encoder);
   assert(err == 0);
 
-  uint8_t *webp;
-  err = js_get_typedarray_info(env, argv[1], NULL, (void **) &webp, NULL, NULL, NULL);
-  assert(err == 0);
-
   int64_t width;
   err = js_get_value_int64(env, argv[2], &width);
   assert(err == 0);
@@ -467,6 +518,17 @@ bare_webp_animated_encoder_add_frame(js_env_t *env, js_callback_info_t *info) {
   int64_t timestamp;
   err = js_get_value_int64(env, argv[5], &timestamp);
   assert(err == 0);
+
+  if (!bare_webp__is_valid_dimensions(width, height)) {
+    err = js_throw_error(env, NULL, "Invalid frame");
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  uint8_t *webp;
+  err = bare_webp__get_pixels(env, argv[1], width, height, &webp);
+  if (err < 0) return NULL;
 
   WebPConfig config;
   WebPConfigInit(&config);
