@@ -6,7 +6,7 @@ find_package(cmake-fetch REQUIRED PATHS node_modules/cmake-fetch)
 project(bare_webp C)
 
 fetch_package(
-  "github:webmproject/libwebp@1.5.0"
+  "github:webmproject/libwebp@1.6.0"
   PATCHES
     patches/01-webp-windows-clang.patch
 )
