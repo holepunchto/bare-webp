@@ -1,6 +1,6 @@
 {
   "name": "bare-webp",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "WebP support for Bare",
   "exports": {
     "./package": "./package.json",
